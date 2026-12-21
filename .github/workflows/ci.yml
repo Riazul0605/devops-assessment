@@ -16,7 +16,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: ruff check app tests
-      - run: pytest --cov=app --cov-report=term-missing --cov-fail-under=75
+      - name: Run tests with coverage
+        run: python -m pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=75
   docker-lint:
     runs-on: ubuntu-latest
     steps:
