@@ -1,0 +1,7 @@
+[Unit]
+Description=DevOps assessment system health check
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/devops-assessment
+ExecStart=/opt/devops-assessment/scripts/system_health.sh
