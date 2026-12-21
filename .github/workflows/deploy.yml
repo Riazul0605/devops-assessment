@@ -61,6 +61,7 @@ jobs:
     steps:
       - name: Deploy with health verification and rollback
         shell: bash
+
         env:
           IMAGE: ${{ env.IMAGE }}
           NEW_TAG: ${{ needs.build-push.outputs.sha_tag }}
@@ -71,6 +72,7 @@ jobs:
           set -euo pipefail
 
           DEPLOY_DIR="/mnt/d/devops-assessment"
+          COMPOSE="docker compose -p devops-app -f compose.deploy.yml"
 
           cd "$DEPLOY_DIR"
 
@@ -85,19 +87,29 @@ jobs:
           export APP_IMAGE="$IMAGE:$NEW_TAG"
 
           echo "Pulling new image..."
-          docker compose -f compose.deploy.yml pull app
+          $COMPOSE pull app
 
           echo "Starting new application..."
-          docker compose -f compose.deploy.yml up -d app
+          $COMPOSE up -d app
 
-          echo "Checking application health..."
+          echo "Waiting for application health..."
 
-          if ! curl --fail --silent --show-error \
-            --retry 12 \
-            --retry-delay 5 \
-            --retry-connrefused \
-            http://127.0.0.1:8080/health; then
+          HEALTHY=false
 
+          for i in $(seq 1 30); do
+            if curl --fail --silent --show-error \
+              http://127.0.0.1:8080/health; then
+
+              echo "Application is healthy."
+              HEALTHY=true
+              break
+            fi
+
+            echo "Attempt $i/30: Application not ready."
+            sleep 5
+          done
+
+          if [[ "$HEALTHY" != "true" ]]; then
             echo "Health check failed!"
 
             if [[ -n "$OLD_TAG" ]]; then
@@ -105,10 +117,10 @@ jobs:
 
               export APP_IMAGE="$IMAGE:$OLD_TAG"
 
-              docker compose -f compose.deploy.yml pull app
-              docker compose -f compose.deploy.yml up -d app
+              $COMPOSE pull app
+              $COMPOSE up -d app
 
-              echo "Rollback completed."
+              echo "Rollback initiated."
             else
               echo "No previous deployment available for rollback."
             fi
